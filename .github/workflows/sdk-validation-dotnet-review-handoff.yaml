@@ -1,8 +1,19 @@
 name: "SDK Validation - .NET Naming Review Input"
 
+# E2E TEST SEAM (fork only): Azure DevOps never sends check_run to a fork, so a manual dispatch
+# stands in for it. Outputs, artifact names, and the dispatch-review job are unchanged.
 on:
-  check_run:
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      outcome:
+        description: "Simulated handoff outcome"
+        required: true
+        type: choice
+        options: [success-with-input, failure-with-context, skipped]
+      pr_number:
+        description: "Fork PR that receives the review comment"
+        required: true
+        type: string
 
 permissions:
   contents: read # for actions/checkout
@@ -12,13 +23,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    if: >-
-      github.event.check_run.app.name == 'Azure Pipelines' &&
-      github.event.check_run.app.slug == 'azure-pipelines' &&
-      github.event.check_run.name == 'SDK Validation - .NET' &&
-      !endsWith(github.repository, '-pr')
+    if: inputs.outcome != 'skipped'
     concurrency:
-      group: sdk-validation-dotnet-review-input-${{ github.event.check_run.head_sha }}
+      group: sdk-validation-dotnet-review-input-${{ inputs.pr_number }}
       cancel-in-progress: false
     name: "Validate Naming Review Input (Read-Only)"
     runs-on: ubuntu-slim
@@ -27,25 +34,48 @@ jobs:
       dispatch_review: ${{ steps.upload-publication-context.outcome == 'success' }}
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            .github
-
-      - name: Install dependencies for github-script actions
-        uses: ./.github/actions/install-deps-github-script
-        with:
-          filter: "@azure-tools/github-sdk-validation-dotnet-review..."
-
       - id: review-handoff
-        name: Validate existing SDK generation artifact
+        name: Write fixture handoff output
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          OUTCOME: ${{ inputs.outcome }}
+          PR_NUMBER: ${{ inputs.pr_number }}
         with:
           script: |
-            const { default: runSdkValidationDotnetReviewHandoff } =
-              await import('${{ github.workspace }}/.github/packages/github-sdk-validation-dotnet-review/src/sdk-validation-dotnet-review-handoff.ts');
-            return await runSdkValidationDotnetReviewHandoff({ github, context, core });
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const prNumber = Number(process.env.PR_NUMBER);
+            const { data: pull } = await github.rest.pulls.get({ ...context.repo, pull_number: prNumber });
+            const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
+              ...context.repo,
+              basehead: `${pull.base.sha}...${pull.head.sha}`,
+            });
+            const buildId = String(context.runId);
+            const root = path.join(process.env.RUNNER_TEMP, "sdk-review-handoff");
+            const contextPath = path.join(root, `publication-context-build-${buildId}`, "sdk-review-publication-context.json");
+            fs.mkdirSync(path.dirname(contextPath), { recursive: true });
+            fs.writeFileSync(contextPath, JSON.stringify({
+              schemaVersion: 1,
+              source: {
+                specPrNumber: prNumber,
+                specHeadSha: pull.head.sha,
+                specBaseRef: pull.base.ref,
+                specMergeBaseSha: comparison.merge_base_commit.sha,
+              },
+              handoff: { adoBuildId: buildId, workflowRunId: context.runId, workflowRunAttempt: context.runAttempt },
+            }, undefined, 2));
+            core.setOutput("publication_context_path", contextPath);
+            core.setOutput("pr_number", String(prNumber));
+            core.setOutput("head_sha", pull.head.sha);
+            core.setOutput("build_id", buildId);
+            if (process.env.OUTCOME === "failure-with-context") {
+              throw new Error("Simulated handoff failure after the publication context was written");
+            }
+            const inputDir = path.join(root, `build-${buildId}`);
+            fs.mkdirSync(inputDir, { recursive: true });
+            fs.writeFileSync(path.join(inputDir, "e2e-fixture.txt"), "fixture input\n");
+            core.setOutput("handoff_status", "validated");
+            core.setOutput("input_dir", inputDir);
 
       - name: Upload trusted publication context
         id: upload-publication-context

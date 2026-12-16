@@ -11,7 +11,7 @@ permissions: {}
 jobs:
   resolve:
     if: >-
-      github.repository == 'Azure/azure-rest-api-specs' &&
+      github.repository == 'samvaity/azure-rest-api-specs' &&
       github.event.workflow_run.repository.id == github.repository_id &&
       !github.event.workflow_run.repository.fork &&
       github.event.workflow_run.path == '.github/workflows/sdk-validation-dotnet-review.lock.yml' &&

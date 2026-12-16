@@ -43,7 +43,7 @@ on:
           if (
             run.repository.id !== repository.id ||
             run.path !== ".github/workflows/sdk-validation-dotnet-review-handoff.yaml" ||
-            run.event !== "check_run" ||
+            run.event !== "workflow_dispatch" || // E2E TEST SEAM: fork input runs are dispatched
             run.head_branch !== repository.default_branch ||
             runAttempt > (run.run_attempt ?? 0)
           ) {
@@ -135,8 +135,9 @@ jobs:
   agent:
     needs: pre-activation
 if: >-
-  github.repository == 'Azure/azure-rest-api-specs' &&
-  needs.pre_activation.outputs.has_input == 'true'
+  github.repository == 'samvaity/azure-rest-api-specs' &&
+  needs.pre_activation.outputs.has_input == 'true' &&
+  vars.SDK_REVIEW_E2E_STOP != 'true'
 concurrency:
   group: generated-dotnet-sdk-review-${{ github.event.inputs.input_run_id }}
   cancel-in-progress: false
