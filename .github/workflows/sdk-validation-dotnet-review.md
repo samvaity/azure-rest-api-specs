@@ -5,7 +5,7 @@ on:
   workflow_run:
     workflows: ["SDK Validation - .NET Naming Review Input"]
     types: [completed]
-    branches: [main]
+    branches: [e2e/sdk-review-filter] # E2E TEST SEAM: fork default branch
     conclusion: [success, failure]
   roles: all
   permissions:
@@ -102,7 +102,8 @@ jobs:
   agent:
     needs: pre-activation
 if: >-
-  github.repository == 'Azure/azure-rest-api-specs' &&
+  vars.SDK_REVIEW_E2E_STOP != 'true' &&
+  github.repository == 'samvaity/azure-rest-api-specs' &&
   github.event.workflow_run.conclusion == 'success' &&
   needs.pre_activation.outputs.has_input == 'true'
 concurrency:

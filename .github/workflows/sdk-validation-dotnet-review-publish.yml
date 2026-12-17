@@ -4,14 +4,14 @@ on: # zizmor: ignore[dangerous-triggers] Only default-branch workflow code runs 
   workflow_run:
     workflows: ["Generated .NET SDK Review and TypeSpec Remediation (Report-Only)"]
     types: [completed]
-    branches: [main]
+    branches: [e2e/sdk-review-filter] # E2E TEST SEAM: fork default branch
 
 permissions: {}
 
 jobs:
   resolve:
     if: >-
-      github.repository == 'Azure/azure-rest-api-specs' &&
+      github.repository == 'samvaity/azure-rest-api-specs' &&
       github.event.workflow_run.repository.id == github.repository_id &&
       !github.event.workflow_run.repository.fork &&
       github.event.workflow_run.conclusion != 'skipped' &&
