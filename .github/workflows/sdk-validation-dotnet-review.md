@@ -6,6 +6,7 @@ on:
     workflows: ["SDK Validation - .NET Naming Review Input"]
     types: [completed]
     branches: [main]
+    conclusion: [success, failure]
   roles: all
   permissions:
     actions: read
