@@ -4,7 +4,7 @@ on: # zizmor: ignore[dangerous-triggers] Only default-branch workflow code runs 
   workflow_run:
     workflows: ["Generated .NET SDK Review and TypeSpec Remediation (Report-Only)"]
     types: [completed]
-    branches: [main]
+    branches: [e2e/sdk-review-dispatch] # E2E TEST SEAM: fork default branch
 
 permissions: {}
 
